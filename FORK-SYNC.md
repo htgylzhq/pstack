@@ -52,17 +52,21 @@
    gh pr merge <号> --merge --match-head-commit <sha>
    ```
 
-6. **装到各台机器**：先备份，再更新。
+6. **装到各台机器**：不留备份，旧版都在 git 里。
 
    ```bash
-   cp -a ~/.agents/skills ~/.agents/skills.bak-<日期>
-   cp -a ~/.agents/.skill-lock.json ~/.agents/.skill-lock.json.bak-<日期>
    npx skills update -g -y --source htgylzhq/pstack
    ```
 
    核对每个技能的内容等于新提交。上游新增、删除的技能列给用户定，不自动装、不自动删。`~/.claude/rules/pstack-models.md` 不动。已开着的会话重启后才用新技能。
 
-7. **回退**：机器用备份还原。仓用 `git revert -m 1 <合并提交>` 走 PR；以后要再合同一批，得先撤销这次 revert。
+7. **回退**：机器用同一个安装工具装旧提交，只列这次更新到的技能（第 6 步输出里的那些）。`-a` 两个客户端都写：第 6 步的更新会写共享目录，只写一个会漏。
+
+   ```bash
+   npx skills add https://github.com/htgylzhq/pstack/tree/<旧提交全 SHA> -g -y -s <技能> -s <技能> -a claude-code codex
+   ```
+
+   核对内容等于旧提交，重启会话。锁文件会钉在旧提交上，`npx skills update` 不再动这几个技能；修好后去掉 `/tree/<旧提交全 SHA>` 再装一次，恢复跟随主分支。仓用 `git revert -m 1 <合并提交>` 走 PR；以后要再合同一批，得先撤销这次 revert。
 
 ## 使用注意
 
