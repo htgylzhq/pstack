@@ -7,11 +7,22 @@ description: Configure which models pstack uses per role and at what reasoning b
 
 Resolve the read and write paths in [pstack model settings](references/model-settings.md) for the active harness before loading state. Write one model choice per role to that harness’s write path.
 
+## Model values outside Cursor
+
+pstack's defaults are Cursor slugs, such as `claude-opus-5-5-high-fast`. A slug packs the model family, version, effort, and speed into one name. Other harnesses name models their own way. So outside Cursor, write each real value in the form your subagent tool takes. Map every slug this skill names, the step 5 defaults included, with these rules:
+
+- Keep the family and the effort. A slug becomes the closest model of its family that your tool can run. Its effort token goes in your tool's effort setting. Drop what your tool can't set, such as `-fast`.
+- If your tool takes the model and the effort as separate fields, write the value as `<model> <effort>`. In Claude Code, the `Agent` tool takes a family alias (`opus`, `sonnet`, `haiku`, `fable`) as `model` and a level as `effort`, and it rejects a Cursor slug. So `claude-opus-5-5-xhigh-fast` is `opus xhigh`, `claude-opus-5-5-high-fast` is `opus high`, and `claude-fable-5-2-high` is `fable high`.
+- If your tool has no effort setting, write the model alone. The budget in step 3 leaves it as is.
+- A slug whose family your tool can't run, such as a `gemini-*` slug in Claude Code, becomes `inherit-parent`.
+
+The effort is the last token, so the budget in step 3 moves it as written. Where a step below says "slug", read it as a value in your tool's form. Compare a value with a default only after both are mapped. The rules about `-fast` slugs and Gemini levels apply only to Cursor slugs.
+
 ## Steps
 
 ### 1. Detect available models
 
-Enumerate the model IDs you can select for a subagent in this session, using the active harness’s tool or model-pinned profiles. Use the model and effort options available in the active harness. That is the dependable source. If your harness also has a command that lists the user's models, prefer it for completeness (for example `opencode models` or `pi --list-models`). If you cannot detect any, ask the user to paste the slugs they have access to. Never write a real slug you have not confirmed is available. The aliases `inherit-parent` and `auto` are always valid even though they are not detected slugs.
+Enumerate the model IDs you can select for a subagent in this session, using the active harness’s tool or model-pinned profiles. Use the model and effort options available in the active harness. That is the dependable source. If your harness also has a command that lists the user's models, prefer it for completeness (for example `opencode models` or `pi --list-models`). If you cannot detect any, ask the user to paste the slugs they have access to. Never write a real slug you have not confirmed is available. The aliases `inherit-parent` and `auto` are always valid even though they are not detected slugs. In Claude Code, those are the `model` and `effort` values of the `Agent` tool schema.
 
 ### 2. Load current state
 
@@ -26,6 +37,8 @@ A settings file without the `# defaults: 3` line comes from an older setup. That
 - If the settings file has no `# defaults: 2` line either, an old slug is one that matches `grok-*`. An old slug in `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, or `swarm workers` takes the role's step 5 default. In a panel role (`arena runners`, `arena cross-judge pool`, `interrogate reviewers`), a list of exactly one `claude-opus-*` entry and one old slug, in either order, takes the role's step 5 list. In any other list, each old slug becomes `claude-opus-5-5-high-fast`.
 
 Every other value is the user's choice and stays, including an old slug in any other role and every `inherit-parent` or `auto` value. Tell the user which values you replaced.
+
+Outside Cursor, a settings file can still hold Cursor slugs that your tool can't run. After the replacements above, map each one with Model values outside Cursor. Tell the user which values you mapped.
 
 ### 3. Budget, map, and confirm
 
@@ -67,6 +80,25 @@ arena runners: claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-x
 arena cross-judge pool: claude-opus-5-5-high-fast, gemini-4-neon-xhigh
 swarm workers: claude-opus-5-5-high-fast
 interrogate reviewers: claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh
+```
+
+Outside Cursor, write the values mapped with Model values outside Cursor. Add one comment line after the second comment line, so the chat that spawns a subagent knows how to pass a value. In Claude Code, with the `large` budget, the file is:
+
+```
+# pstack model configuration. One line per role. Omitted roles use the fallback defined for the active harness.
+# `inherit-parent` or `auto` uses the harness’s parent-model behavior. Each alias in a runner or reviewer panel counts as one entry.
+# A value `<model> <effort>`, such as `opus high`, is the subagent tool's model and effort. Pass both on every spawn.
+# defaults: 3
+# budget: large (xhigh)
+feature, refactoring: opus xhigh
+bug-fix: opus xhigh
+perf-issue: opus xhigh
+hillclimb: opus xhigh
+judgment and prose: opus xhigh
+arena runners: fable high, opus high, inherit-parent
+arena cross-judge pool: opus high, inherit-parent
+swarm workers: opus high
+interrogate reviewers: fable high, opus high, inherit-parent
 ```
 
 ### 6. Confirm
